@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GeoBingo – Street-View-Bingo mit Freunden</title>
+<meta name="description" content="GeoBingo: Wähle einen Ort auf der Weltkarte, erkunde ihn in Street View und finde die Dinge auf deiner Bingo-Karte. Danach stimmen alle gemeinsam ab.">
+<meta name="theme-color" content="#14141c">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23661ae6'/%3E%3Cpath d='M32 12c-8 0-14 6-14 13.5C18 36 32 52 32 52s14-16 14-26.5C46 18 40 12 32 12z' fill='%23fff'/%3E%3C/svg%3E">
+<link href="https://unpkg.com/mapillary-js@4.1.2/dist/mapillary.css" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--bg:#12121a;--b1:#2a303c;--b2:#232833;--b3:#1c202a;--txt:#b4bbc9;--mut:#7b8394;--hi:#fff;--line:rgba(166,173,187,.2);--pri:#661ae6;--pri2:#9d6bff;--sec:#d926aa;--acc:#1fb2a6;--ok:#36d399;--bad:#f87272;--warn:#fbbd23;--sh:0 25px 50px -12px rgba(0,0,0,.6)}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--txt);background-color:var(--bg);background-image:radial-gradient(60% 45% at 15% 0%,rgba(102,26,230,.38),transparent),radial-gradient(50% 40% at 95% 100%,rgba(217,38,170,.26),transparent),radial-gradient(rgba(212,214,255,.07) 1.35px,transparent 1.35px);background-size:auto,auto,36px 36px;-webkit-user-select:none;user-select:none;overflow:hidden}
+input,select,textarea{-webkit-user-select:text;user-select:text}
+.screen{display:none;height:100%;position:relative}.screen.on{display:flex}
+.center{align-items:center;justify-content:safe center;flex-direction:column;gap:14px;padding:20px;text-align:center;overflow:auto}
+.center>*{position:relative;z-index:1}
+h1{font-size:clamp(2.6rem,9vw,4.6rem);margin:0;color:var(--hi);font-weight:800;letter-spacing:-.03em;line-height:1}h1 span{background:linear-gradient(90deg,var(--pri2),var(--sec));-webkit-background-clip:text;background-clip:text;color:transparent}
+h2{color:var(--hi);margin:0 0 6px}
+input,select,button,textarea{font:inherit}
+input[type=text],input:not([type]),input[type=number],select,textarea{height:3rem;padding:0 1rem;border-radius:.7rem;border:1px solid rgba(166,173,187,.3);background:var(--b3);color:var(--hi);width:100%}
+textarea{height:auto;min-height:72px;padding:.7rem 1rem;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--pri);outline-offset:1px}
+button{font-size:.85rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;height:3rem;min-height:44px;padding:0 1.25rem;border:0;border-radius:.7rem;cursor:pointer;touch-action:manipulation;color:#fff;background:linear-gradient(135deg,var(--pri),#8447ff);box-shadow:0 6px 18px -6px rgba(102,26,230,.8);transition:filter .15s,transform .1s}
+button:hover{filter:brightness(1.15)}button:active{transform:scale(.97)}button:focus-visible{outline:2px solid var(--hi);outline-offset:2px}
+button.sec{background:linear-gradient(135deg,var(--sec),#f0529c);box-shadow:0 6px 18px -6px rgba(217,38,170,.8)}
+button.ok{background:linear-gradient(135deg,#16a37a,var(--ok));color:#052e22;box-shadow:0 6px 18px -6px rgba(54,211,153,.6)}
+button.gh{background:transparent;color:var(--txt);border:1px solid var(--line);box-shadow:none}button.gh:hover{background:rgba(255,255,255,.06)}
+button.sm{height:2.2rem;min-height:36px;padding:0 .8rem;font-size:.72rem}
+button.big{height:3.4rem;font-size:1rem;width:100%}
+button:disabled{opacity:.4;cursor:not-allowed;transform:none;filter:none}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;align-items:center}
+.card{background:rgba(42,48,60,.88);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:1.2rem;padding:1.5rem;width:min(500px,100%);box-shadow:var(--sh)}
+.card.wide{width:min(640px,100%)}
+.screen.on .card{animation:up .4s ease-out}@keyframes up{from{opacity:0;transform:translateY(16px)}}
+.lbl{color:var(--mut);font-size:.72rem;text-transform:uppercase;letter-spacing:.1em;text-align:left;margin:14px 0 6px}
+.code{font-size:2.8rem;letter-spacing:.3em;font-weight:800;padding-left:.3em;background:linear-gradient(90deg,var(--pri2),var(--sec));-webkit-background-clip:text;background-clip:text;color:transparent}
+.pl{display:flex;justify-content:space-between;align-items:center;padding:.5rem .8rem;border-radius:.7rem;background:var(--b2);margin:.35rem 0;gap:10px;text-align:left;color:var(--hi);animation:up .3s}
+.pl small,.mut{color:var(--mut)}.pl .st{font-size:.72rem;color:var(--ok);white-space:nowrap}.pl.off .st{color:var(--mut)}.pl.off{opacity:.55}
+.av{display:inline-flex;width:28px;height:28px;border-radius:50%;align-items:center;justify-content:center;font-style:normal;font-weight:800;color:#14141c;margin-right:10px;font-size:.85rem;flex:none}
+.status{font-size:.85rem;padding:.3rem .9rem;border-radius:99px;background:var(--b1);border:1px solid var(--line);display:inline-block;margin-bottom:12px}.status.ok{color:var(--ok)}.status.bad{color:var(--bad);border-color:var(--bad);text-align:left;border-radius:.8rem;line-height:1.4}
+.err{display:none;color:var(--bad);background:rgba(248,114,114,.1);border:1px solid var(--bad);border-radius:.6rem;padding:.6rem .9rem;font-size:.9rem;text-align:left;margin-top:10px}
+.warn{color:var(--warn);background:rgba(251,189,35,.1);border:1px solid var(--warn);border-radius:.6rem;padding:.6rem .9rem;font-size:.85rem;text-align:left;margin-top:10px}
+.or{display:flex;align-items:center;gap:10px;margin:14px 0;color:var(--mut);font-size:.8rem;text-transform:uppercase}.or:before,.or:after{content:"";flex:1;height:1px;background:var(--line)}
+.tag{margin:0;max-width:32rem;font-size:1.05rem}
+.logo{filter:drop-shadow(0 12px 24px rgba(102,26,230,.55));animation:bob 4s ease-in-out infinite}@keyframes bob{50%{transform:translateY(-6px)}}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;width:min(900px,100%)}
+.step{background:rgba(36,41,51,.75);border:1px solid var(--line);border-radius:.9rem;padding:.9rem;font-size:.82rem;text-align:left}.step b{display:block;color:var(--hi);margin-bottom:3px}.step i{font-style:normal;font-size:1.4rem}
+.pins{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+.pins i{position:absolute;width:26px;height:26px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);opacity:.35;animation:fl 7s ease-in-out infinite}
+.pins i:after{content:"";position:absolute;inset:8px;border-radius:50%;background:var(--bg)}
+@keyframes fl{50%{translate:0 -22px}}
+/* Chips zum Auswählen */
+.opts{display:flex;flex-wrap:wrap;gap:6px;text-align:left}
+.opt{position:relative}.opt input{position:absolute;opacity:0;inset:0;cursor:pointer;width:100%;height:100%;margin:0}
+.opt span{display:inline-block;padding:.4rem .75rem;border-radius:99px;border:1px solid var(--line);background:var(--b3);color:var(--txt);font-size:.82rem;transition:.15s}
+.opt input:checked+span{background:rgba(102,26,230,.35);border-color:var(--pri2);color:var(--hi)}
+.opt input:focus-visible+span{outline:2px solid var(--hi)}
+.opt input:disabled+span{opacity:.6}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+/* Spiel */
+#game{position:relative;overflow:hidden}#viewer{position:absolute;inset:0;background:#000}
+#map{position:absolute;inset:0;z-index:1}
+#load{position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(18,18,26,.92);padding:20px;text-align:center;transition:opacity .4s}
+#load.hide{opacity:0;pointer-events:none}.spin{width:38px;height:38px;border:4px solid var(--line);border-top-color:var(--pri2);border-radius:50%;animation:s 1s linear infinite}@keyframes s{to{transform:rotate(360deg)}}
+#hud{position:absolute;top:calc(10px + env(safe-area-inset-top));left:10px;z-index:6;display:flex;gap:6px;align-items:center}
+#hud button{height:2.5rem;min-height:40px;background:rgba(42,48,60,.94);border:1px solid var(--line);box-shadow:var(--sh)}
+#hud button.act{background:linear-gradient(135deg,var(--pri),#8447ff);border-color:transparent}
+#tc{position:absolute;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:6;background:var(--b1);color:var(--hi);font-size:1.3rem;font-weight:800;padding:.2rem .9rem;border-radius:.6rem;box-shadow:var(--sh);font-variant-numeric:tabular-nums;border:1px solid var(--line)}
+#tc.low{background:var(--bad);color:#2b0b0b;animation:pulse 1s infinite}@keyframes pulse{50%{opacity:.7}}
+#tc:empty{display:none}
+#panel{position:absolute;top:10px;right:10px;width:min(410px,calc(100% - 20px));background:rgba(36,41,51,.95);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:1.1rem;box-shadow:var(--sh);padding:12px;z-index:5;max-height:calc(100% - 20px);overflow:auto}
+#phead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;color:var(--hi);font-size:.8rem;text-transform:uppercase;letter-spacing:.05em;font-weight:700}
+#where{font-size:.82rem;margin-bottom:8px;line-height:1.35}
+#grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.cell{aspect-ratio:1;position:relative;display:flex;align-items:center;justify-content:center;text-align:center;font-size:.62rem;line-height:1.15;padding:3px;border-radius:.55rem;background:var(--b2);border:1px solid var(--line);color:var(--txt);cursor:pointer;overflow:hidden;overflow-wrap:anywhere;hyphens:auto;-webkit-hyphens:auto;transition:border-color .15s,background .2s,transform .1s}
+.cell:hover{border-color:var(--pri2);color:var(--hi)}
+.cell i{position:absolute;top:3px;left:3px;width:7px;height:7px;border-radius:50%}
+.cell.sel{border-color:var(--hi);box-shadow:0 0 0 2px var(--pri2)}
+.cell.sub{background:rgba(102,26,230,.45);border-color:var(--pri2);color:var(--hi)}
+.cell.ok{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+.cell.no{background:rgba(248,114,114,.12);border-color:rgba(248,114,114,.5);text-decoration:line-through;text-decoration-color:rgba(248,114,114,.7)}
+.cell.cur{animation:pulse 1.2s infinite;border-color:var(--warn)}
+.cell.line{box-shadow:0 0 0 2px var(--warn)}
+.cell.pop{animation:pop .3s}@keyframes pop{50%{transform:scale(1.12)}}
+#detail{margin-top:8px;padding:.6rem .7rem;border-radius:.7rem;background:var(--b3);border:1px solid var(--line);font-size:.85rem;min-height:3.2rem}
+#detail b{color:var(--hi);display:block;font-size:.95rem}
+.pill{display:inline-block;padding:1px 8px;border-radius:99px;font-size:.7rem;font-weight:700;color:#14141c;margin-right:6px}
+#bar{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;font-size:.76rem}
+.chip{background:var(--b2);border:1px solid var(--line);border-radius:99px;padding:3px 10px;color:var(--hi);display:inline-flex;gap:6px;align-items:center}
+.chip button{height:1.4rem;min-height:0;padding:0 6px;font-size:.7rem;border-radius:99px}
+.mini{display:grid;grid-template-columns:repeat(5,6px);gap:1px}.mini u{width:6px;height:6px;background:var(--b1);border-radius:1px;display:block}.mini u.on{background:var(--ok)}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--bad);color:#1b0a0a;font-weight:700;padding:10px 18px;border-radius:.6rem;display:none;z-index:99;max-width:90vw;box-shadow:var(--sh)}
+#toast.good{background:var(--ok);color:#052e22}
+#conn{position:fixed;top:0;left:0;right:0;background:var(--warn);color:#2a2000;text-align:center;padding:4px;font-size:.85rem;z-index:99;display:none}
+.modal{position:fixed;inset:0;z-index:20;background:rgba(9,9,16,.78);display:none;align-items:center;justify-content:center;padding:14px;overflow:auto}
+.modal.on{display:flex}
+.mcard{width:min(520px,100%);max-height:100%;overflow:auto;background:var(--b1);border:1px solid var(--line);border-radius:1.2rem;padding:1.3rem;box-shadow:var(--sh);text-align:center;animation:up .3s}
+#vtask{font-size:1.6rem;color:var(--hi);font-weight:800;line-height:1.2;margin:10px 0}
+.vbtns{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}.vbtns button{height:4rem;font-size:1.2rem}
+.banner{padding:.5rem .8rem;border-radius:.7rem;font-size:.85rem;margin-bottom:10px;text-align:left}
+.banner.y{background:rgba(54,211,153,.15);border:1px solid var(--ok);color:var(--ok)}.banner.n{background:rgba(248,114,114,.12);border:1px solid var(--bad);color:var(--bad)}
+.dots{display:flex;gap:6px;justify-content:center;margin-top:10px}.dots i{width:12px;height:12px;border-radius:50%;background:var(--b3);border:1px solid var(--line)}.dots i.on{background:var(--pri2)}
+.podium{display:flex;align-items:flex-end;justify-content:center;gap:8px;margin:10px 0 16px}
+.podium div{flex:1;max-width:130px;border-radius:.8rem .8rem 0 0;padding:.6rem .3rem;color:var(--hi);font-weight:700;font-size:.85rem;word-break:break-word}
+.podium .p1{background:linear-gradient(#e5a00d,#8a5e00);height:140px}.podium .p2{background:linear-gradient(#aab,#566);height:108px}.podium .p3{background:linear-gradient(#c7803f,#6b3d12);height:84px}
+.podium b{display:block;font-size:1.3rem}
+.subs{max-height:260px;overflow:auto;text-align:left;font-size:.82rem}.subs div{padding:3px 0;border-bottom:1px solid var(--line)}
+.tl{text-align:left;margin-top:8px}.tl .chip{display:flex;justify-content:space-between;margin:4px 0;border-radius:.7rem}
+.leaflet-container{background:#cfe2f3;font-family:inherit}
+.pin{width:26px;height:26px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:linear-gradient(135deg,var(--pri2),var(--sec));border:2px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,.5)}
+.pin:after{content:"";position:absolute;inset:6px;border-radius:50%;background:#fff}
+.leaflet-control-layers{margin-bottom:calc(10px + env(safe-area-inset-bottom))!important}
+@media(max-width:700px){
+  #panel{top:auto;left:8px;right:8px;width:auto;bottom:calc(8px + env(safe-area-inset-bottom));max-height:58%}
+  #panel.min #pbody{display:none}
+  .cell{font-size:.56rem}.code{font-size:2rem}.steps{grid-template-columns:1fr 1fr}.grid2{grid-template-columns:1fr}
+  #hud button .t{display:none}
+  .leaflet-control-layers{display:none}
+}
+@media(min-width:701px){#panel #pmin{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div id="toast" role="status" aria-live="polite"></div><div id="conn">Verbindung getrennt – verbinde neu …</div>
+
+<!-- STARTSEITE -->
+<section id="home" class="screen center on">
+  <div class="pins" id="pins"></div>
+  <svg class="logo" viewBox="0 0 64 64" width="88" height="88" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9d6bff"/><stop offset="1" stop-color="#d926aa"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#lg)"/><path d="M8 24h48M8 40h48M24 8v48M40 8v48" stroke="#fff" stroke-opacity=".35" fill="none"/><path d="M32 12c-8 0-14 6-14 13.5C18 36 32 52 32 52s14-16 14-26.5C46 18 40 12 32 12z" fill="#fff"/><circle cx="32" cy="25" r="5.5" fill="#661ae6"/></svg>
+  <h1>Geo<span>Bingo</span></h1>
+  <p class="tag">Such dir irgendwo auf der Welt einen Ort aus, geh in Street View auf Entdeckungstour und finde die Dinge auf deiner Bingo-Karte – dann entscheiden alle gemeinsam.</p>
+  <div class="card">
+    <div id="status" class="status">Verbinde …</div>
+    <input id="name" placeholder="Dein Name" maxlength="16" style="margin-bottom:10px" autocomplete="nickname">
+    <button id="create" class="net big" disabled>🌍 Raum erstellen</button>
+    <div class="or">oder Raum beitreten</div>
+    <div class="row"><input id="codeIn" placeholder="CODE" maxlength="4" autocapitalize="characters" style="width:130px;text-transform:uppercase;text-align:center;letter-spacing:.2em;font-weight:700"><button class="sec net" id="join" disabled>Beitreten</button></div>
+    <div class="err"></div>
+  </div>
+  <div class="steps">
+    <div class="step"><i>🔗</i><b>1. Raum &amp; Code</b>Raum erstellen, Link an Freunde schicken.</div>
+    <div class="step"><i>📍</i><b>2. Ort wählen</b>Jeder tippt auf der Weltkarte seinen eigenen, geheimen Startpunkt an.</div>
+    <div class="step"><i>🔎</i><b>3. Erkunden</b>Finde die Aufgaben deiner persönlichen 5×5-Karte und reiche sie ein.</div>
+    <div class="step"><i>🗳️</i><b>4. Voting</b>Nach der Spielzeit stimmen alle über jede Aufgabe ab.</div>
+  </div>
+</section>
+
+<!-- LOBBY -->
+<section id="lobby" class="screen center">
+  <div class="card wide">
+    <div class="lbl" style="margin:0;text-align:center">Raumcode</div><div class="code" id="lcode"></div>
+    <div class="row" style="margin:8px 0"><button class="gh sm" id="copy">🔗 Einladungslink kopieren</button><button class="gh sm" id="myTasks">✏️ Eigene Aufgaben</button></div>
+    <div id="lplayers"></div>
+    <div id="hostctl" style="display:none">
+      <div class="lbl">Spielzeit</div>
+      <select id="mins"><option value="3">3 Minuten</option><option value="5">5 Minuten</option><option value="10">10 Minuten</option><option value="15">15 Minuten</option><option value="20">20 Minuten</option><option value="30">30 Minuten</option><option value="45">45 Minuten</option><option value="60">60 Minuten</option></select>
+      <div class="lbl">Aufgabenpool</div>
+      <select id="pool"><option value="general">Zufällig aus dem großen allgemeinen Pool</option><option value="own">Ausschließlich eigene (freigegebene) Aufgaben</option><option value="mix">Mischung aus allgemeinen und eigenen Aufgaben</option></select>
+      <div class="lbl">Kategorien <span class="mut">(mehrere möglich)</span></div>
+      <div class="opts" id="catOpts"></div>
+      <div class="lbl">Schwierigkeitsgrade</div>
+      <div class="opts" id="diffOpts"></div>
+      <button id="start" class="big" style="margin-top:16px">▶ Spiel starten</button>
+    </div>
+    <p id="cfgInfo" class="mut" style="display:none;line-height:1.5"></p>
+    <div class="err"></div>
+    <button class="gh" id="leave1" style="margin-top:12px">Raum verlassen</button>
+  </div>
+</section>
+
+<!-- SPIEL -->
+<section id="game" class="screen">
+  <div id="viewer"></div><div id="map" aria-label="Weltkarte. Tippe auf einen Ort, um dort zu starten."></div>
+  <div id="load"><div class="spin" id="spin"></div><div id="loadTxt"></div><button id="loadMap" class="sm" style="display:none">🗺️ Zur Karte</button></div>
+  <div id="hud"><button id="showMap" class="gh" title="Weltkarte">🗺️ <span class="t">Karte</span></button><button id="showView" class="gh" title="Street View">📍 <span class="t">Street View</span></button><button id="snd" class="gh" aria-label="Ton an/aus">🔊</button></div>
+  <div id="tc"></div>
+  <div id="panel">
+    <div id="phead"><span id="modeTxt"></span><button id="pmin" class="gh sm" aria-label="Panel ein-/ausklappen">▾</button></div>
+    <div id="pbody">
+      <div id="where"></div>
+      <div id="grid"></div>
+      <div id="detail"></div>
+      <div id="bar"></div>
+      <div class="row" style="margin-top:10px;justify-content:space-between">
+        <button class="gh sm" id="newTask">➕ Eigene Aufgabe</button>
+        <button class="sec sm" id="endEarly" style="display:none">⏹ Spielzeit beenden</button>
+        <button class="gh sm" id="leave2">Verlassen</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- VOTING -->
+<div id="voteBox" class="modal"><div class="mcard">
+  <div class="mut" id="vhead" style="font-size:.8rem;text-transform:uppercase;letter-spacing:.08em"></div>
+  <div id="vlast"></div>
+  <div id="vwho" class="mut"></div>
+  <div id="vtask"></div>
+  <div id="vdesc" class="mut"></div>
+  <div id="vdiff" style="margin-top:6px"></div>
+  <div class="vbtns"><button id="voteYes" class="ok">👍 Ja</button><button id="voteNo" class="sec">👎 Nein</button></div>
+  <div id="vstate" class="mut" style="margin-top:12px;font-size:.85rem"></div><div class="dots" id="vdots"></div>
+  <div id="vrank" class="tl"></div>
+  <button id="voteClose" class="gh sm" style="margin-top:12px;display:none">Abstimmung jetzt abschließen</button>
+</div></div>
+
+<!-- EIGENE AUFGABEN -->
+<div id="taskBox" class="modal"><div class="mcard" style="text-align:left">
+  <h2>✏️ Eigene Aufgaben</h2>
+  <div class="mut" style="font-size:.82rem;margin-bottom:8px">Deine Aufgaben bleiben in diesem Browser gespeichert und werden automatisch in jeden Raum mitgenommen. Neue Aufgaben gelten ab der nächsten Runde.</div>
+  <input id="taskTitle" placeholder="Titel (z. B. „Ein rotes Dach mit Storchennest“)" maxlength="60" style="margin-bottom:8px">
+  <textarea id="taskDesc" placeholder="Beschreibung (optional)" maxlength="300"></textarea>
+  <div class="grid2" style="margin:8px 0"><select id="taskDiff"></select><select id="taskCat"></select></div>
+  <label class="opt" style="display:block;margin-bottom:10px"><input id="taskShared" type="checkbox" checked><span>🤝 Für alle im Raum freigeben</span></label>
+  <div class="row" style="justify-content:flex-start"><button id="saveTask" class="sm">Speichern</button><button id="cancelEdit" class="gh sm" style="display:none">Abbrechen</button><button id="closeTasks" class="gh sm" style="margin-left:auto">Schließen</button></div>
+  <div class="lbl">Deine Aufgaben</div><div id="taskList" class="tl"></div>
+  <div class="lbl">Freigegeben von anderen</div><div id="otherTasks" class="tl"></div>
+</div></div>
+
+<!-- ENDE -->
+<section id="end" class="screen center">
+  <div class="card wide">
+    <h2 id="wtxt" style="font-size:1.8rem"></h2>
+    <div class="podium" id="podium"></div>
+    <div id="eplayers"></div>
+    <details style="margin-top:10px;text-align:left"><summary style="cursor:pointer;color:var(--hi)">Alle Aufgaben &amp; Ergebnisse</summary><div class="subs" id="esubs"></div></details>
+    <div class="err"></div>
+    <div class="row" style="margin-top:14px"><button id="again">▶ Neue Runde</button><button class="gh" id="toLobby">Einstellungen ändern</button><button class="gh" id="leave3">Verlassen</button></div>
+    <p id="ewait" class="mut" style="display:none"></p>
+  </div>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://unpkg.com/mapillary-js@4.1.2/dist/mapillary.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+let CFG = {};
+const COLORS = ['#36d399', '#3abff8', '#fbbd23', '#d926aa', '#9d6bff', '#1fb2a6', '#f87272', '#e5a00d'];
+const CAT = { sehenswuerdigkeiten: ['🏛️', 'Sehenswürdigkeiten'], gebaeude: ['🏢', 'Gebäude & Architektur'], natur: ['🌳', 'Natur & Landschaft'], verkehr: ['🚦', 'Straßen & Verkehr'], menschen: ['🧑‍🤝‍🧑', 'Menschen & Alltag'], ungewoehnlich: ['🌀', 'Ungewöhnliche Orte'], lustig: ['😄', 'Lustige Herausforderungen'], entdecker: ['🧭', 'Schwere Entdeckungsaufgaben'] };
+const DIFF = { 1: ['Einfach', 1, '#36d399'], 2: ['Mittel', 3, '#fbbd23'], 3: ['Schwer', 5, '#fb923c'], 4: ['Extrem', 10, '#f87272'] };
+const LN = []; for (let i = 0; i < 5; i++) LN.push([0, 1, 2, 3, 4].map(c => i * 5 + c), [0, 1, 2, 3, 4].map(r => r * 5 + i)); LN.push([0, 6, 12, 18, 24], [4, 8, 12, 16, 20]);
+const doneLines = marks => LN.filter(l => l.every(i => marks.includes(i)));
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} }, del: k => { try { localStorage.removeItem(k); } catch (e) {} } };
+const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); }));
+// Sitzungs-ID bleibt auch nach Neuladen/Tab schließen erhalten -> Wiederverbindung in den Raum
+const pid = store.get('gb_pid') || (() => { const v = uuid() + uuid(); store.set('gb_pid', v); return v; })();
+let S = null, ME = null, sb = null, chan = null, online = new Set(), offset = 0, muted = store.get('gb_mute') === '1';
+let map = null, myMarker = null, viewer = null, viewerReady = false, curImage = null, activeView = 'map', roundKey = '', sel = null, busy = false, lastTick = 0, saveT = null, pullT = null, editId = null, syncedFor = '';
+let lib = []; try { lib = JSON.parse(store.get('gb_tasks') || '[]'); if (!Array.isArray(lib)) lib = []; } catch (e) { lib = []; }
+$('name').value = store.get('gb_name') || '';
+$('pins').innerHTML = Array.from({ length: 9 }, (_, i) => `<i style="left:${(i * 37 + 8) % 94}%;top:${(i * 53 + 10) % 88}%;background:${COLORS[i % 8]};animation-delay:${-i * .9}s"></i>`).join('');
+$('catOpts').innerHTML = Object.entries(CAT).map(([k, v]) => `<label class="opt"><input type="checkbox" name="cat" value="${k}"><span>${v[0]} ${v[1]}</span></label>`).join('');
+$('diffOpts').innerHTML = Object.entries(DIFF).map(([k, v]) => `<label class="opt"><input type="checkbox" name="diff" value="${k}"><span>${v[0]} · ${v[1]} Pkt</span></label>`).join('');
+$('taskDiff').innerHTML = Object.entries(DIFF).map(([k, v]) => `<option value="${k}">${v[0]} (${v[1]} Pkt)</option>`).join('');
+$('taskCat').innerHTML = Object.entries(CAT).map(([k, v]) => `<option value="${k}">${v[0]} ${v[1]}</option>`).join('');
+
+// ---------- Ton ----------
+let ac;
+const tone = (f, d = .12, t = 'sine', w = 0) => { if (muted) return; try { ac = ac || new AudioContext(); const o = ac.createOscillator(), g = ac.createGain(), T = ac.currentTime + w; o.type = t; o.frequency.value = f; g.gain.setValueAtTime(.07, T); g.gain.exponentialRampToValueAtTime(.001, T + d); o.connect(g); g.connect(ac.destination); o.start(T); o.stop(T + d); } catch (e) {} };
+const SND = { join: () => tone(660), start: () => [440, 660, 880].forEach((f, i) => tone(f, .15, 'sine', i * .12)), mark: () => tone(520, .08), unmark: () => tone(300, .08), vote: () => tone(600, .1, 'triangle'), win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, .22, 'triangle', i * .12)), end: () => tone(240, .3, 'sawtooth') };
+const sndBtn = () => $('snd').textContent = muted ? '🔇' : '🔊'; sndBtn();
+$('snd').onclick = () => { muted = !muted; store.set('gb_mute', muted ? '1' : '0'); sndBtn(); };
+
+// ---------- Helfer ----------
+const show = id => {
+  document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
+  if (id !== 'game') { $('voteBox').classList.remove('on'); destroyViewer(); }
+  if (id !== 'lobby' && id !== 'game') $('taskBox').classList.remove('on');
+};
+let toastT;
+const toast = (m, good) => { const t = $('toast'); t.textContent = m; t.className = good ? 'good' : ''; t.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => t.style.display = 'none', 3800); };
+const err = m => { document.querySelectorAll('.err').forEach(e => { e.textContent = m || ''; e.style.display = m ? 'block' : 'none'; }); if (m) toast(m); };
+const nm = () => { const n = $('name').value.trim() || 'Spieler' + Math.floor(Math.random() * 99); store.set('gb_name', n); return n; };
+const setStatus = (ok, why) => { const s = $('status'); s.textContent = ok ? 'Server bereit ✓' : 'Server nicht bereit – ' + (why || 'siehe README'); s.className = 'status ' + (ok ? 'ok' : 'bad'); document.querySelectorAll('.net').forEach(b => b.disabled = !ok); };
+const setConn = ok => $('conn').style.display = ok || !S ? 'none' : 'block';
+const meP = () => S && S.players.find(p => p.id === ME);
+const isHost = () => S && S.host === ME;
+const baseUrl = () => location.origin + location.pathname;
+
+// ---------- Server (Netlify Functions) ----------
+// Probiert zuerst /api/<name> (Redirect aus netlify.toml), danach direkt /.netlify/functions/<name>.
+// Im Fehlerfall wird der tatsächliche Grund angezeigt (HTTP-Status, Schutz, fehlende Functions).
+let FNBASE = null;
+const FNBASES = ['/api/', '/.netlify/functions/'];
+const fnWhy = (r, txt) => {
+  const ct = r.headers.get('content-type') || '', head = (txt || '').replace(/\s+/g, ' ').slice(0, 120);
+  if (r.status === 401 || r.status === 403 || (!ct.includes('json') && /log ?in|sign ?in|password|passwort|authenticat/i.test(head)))
+    return 'Netlify blockiert die Anfrage (HTTP ' + r.status + '). Öffne die Seite direkt unter ihrer Adresse in einem neuen Tab (nicht in der Netlify-Vorschau) und prüfe Site configuration → Access & security.';
+  if (r.status === 404 || (r.status === 200 && ct.includes('html')))
+    return 'Netlify Functions nicht gefunden (HTTP ' + r.status + '). Der Ordner netlify/functions mit game.js und config.js fehlt im Deploy – Netlify → Deploys → Functions prüfen (siehe README).';
+  if (r.status >= 500) return 'Fehler in der Netlify Function (HTTP ' + r.status + '): ' + head + ' – Details unter Netlify → Logs → Functions.';
+  return 'Unerwartete Antwort vom Server (HTTP ' + r.status + ', ' + (ct || 'ohne Typ') + '): ' + head;
+};
+async function callFn(name, body) {
+  let last = { error: 'Server nicht erreichbar.' };
+  for (const base of FNBASE ? [FNBASE] : FNBASES) {
+    let r, txt;
+    try { r = await fetch(base + name, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : undefined); txt = await r.text(); }
+    catch (e) { return { error: 'Keine Verbindung zum Server (offline?). Bitte erneut versuchen.' }; }
+    let j = null; try { j = JSON.parse(txt); } catch (e) {}
+    if (j && typeof j === 'object') { FNBASE = base; return { j, status: r.status }; }
+    last = { error: fnWhy(r, txt) };
+    if (r.status !== 404 && r.status !== 200) break; // 5xx/401: Function existiert, nicht erneut versuchen
+  }
+  return last;
+}
+async function api(b) {
+  const x = await callFn('game', { pid, ...b });
+  if (x.error) return x;
+  if (x.j.now) offset = x.j.now - Date.now();
+  return x.j;
+}
+function take(r) { if (r.me) ME = r.me; if (r.state) { store.set('gb_room', r.state.code); sub(r.state.code); apply(r.state); } }
+async function act(action, extra, btn) {
+  if (btn) btn.disabled = true;
+  const r = await api({ action, code: S && S.code, ...extra });
+  if (btn) btn.disabled = false;
+  if (r.error) { toast(r.error); return r; }
+  take(r); if (action !== 'position') ping();
+  return r;
+}
+const goHome = msg => { S = null; ME = null; store.del('gb_room'); unsub(); roundKey = ''; show('home'); if (msg) toast(msg); };
+
+// ---------- Echtzeit: Broadcast-Ping + Presence, Polling nur als Absicherung ----------
+function sub(code) {
+  if (chan && chan.gbCode === code) return; unsub(); if (!sb) return;
+  try {
+    chan = sb.channel('gb-' + code, { config: { presence: { key: ME }, broadcast: { self: false } } }); chan.gbCode = code;
+    chan.on('presence', { event: 'sync' }, () => { online = new Set(Object.keys(chan.presenceState())); if (S && S.state === 'lobby') renderLobby(S); })
+      .on('broadcast', { event: 'ping' }, () => { clearTimeout(pullT); pullT = setTimeout(pull, 80); })
+      .subscribe(st => { if (st === 'SUBSCRIBED') { chan.track({ at: Date.now() }); setConn(true); } else if (['CHANNEL_ERROR', 'TIMED_OUT', 'CLOSED'].includes(st)) setConn(false); });
+  } catch (e) { chan = null; }
+}
+function unsub() { try { if (chan && sb) sb.removeChannel(chan); } catch (e) {} chan = null; online = new Set(); }
+const ping = () => { try { chan && chan.send({ type: 'broadcast', event: 'ping', payload: {} }); } catch (e) {} };
+const isOn = p => p.id === ME || online.has(p.id) || !chan;
+async function pull() {
+  if (!S) return; const r = await api({ action: 'get', code: S.code });
+  if (r.error && /Nicht \(mehr\)|nicht gefunden/.test(r.error)) return goHome('Du bist nicht mehr in diesem Raum.');
+  if (r.error) return setConn(false); setConn(true); if (r.state) apply(r.state);
+}
+setInterval(() => { if (S) pull(); }, 5000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S) pull(); });
+
+// ---------- Startseite / Lobby ----------
+$('create').onclick = async () => { err(''); const r = await act('create', { name: nm() }, $('create')); if (r.error) err(r.error); else syncLib(); };
+$('join').onclick = async () => { const c = $('codeIn').value.trim(); if (c.length !== 4) return err('Bitte den 4-stelligen Raumcode eingeben.'); err(''); const r = await act('join', { code: c, name: nm() }, $('join')); if (r.error) err(r.error); else syncLib(); };
+$('codeIn').addEventListener('keydown', e => e.key === 'Enter' && $('join').click());
+$('copy').onclick = () => { const l = baseUrl() + '?room=' + S.code; (navigator.clipboard ? navigator.clipboard.writeText(l) : Promise.reject()).then(() => toast('Einladungslink kopiert', true), () => toast('Link: ' + l)); };
+$('start').onclick = () => act('start', {}, $('start'));
+$('again').onclick = () => act('start', {}, $('again'));
+$('toLobby').onclick = () => act('toLobby');
+const leave = () => { const c = S && S.code; goHome(); if (c) api({ action: 'leave', code: c }); };
+['leave1', 'leave2', 'leave3'].forEach(i => $(i).onclick = leave);
+$('myTasks').onclick = () => openTasks();
+function sendCfg() {
+  const categories = [...document.querySelectorAll('input[name=cat]:checked')].map(x => x.value), difficulties = [...document.querySelectorAll('input[name=diff]:checked')].map(x => +x.value);
+  if (!categories.length || !difficulties.length) { toast('Wähle mindestens eine Kategorie und einen Schwierigkeitsgrad.'); renderLobby(S); return; }
+  act('config', { cfg: { minutes: +$('mins').value, pool: $('pool').value, categories, difficulties } });
+}
+['mins', 'pool'].forEach(i => $(i).onchange = sendCfg); $('hostctl').addEventListener('change', e => { if (e.target.name === 'cat' || e.target.name === 'diff') sendCfg(); });
+
+function renderLobby(s) {
+  show('lobby'); $('lcode').textContent = s.code; const host = isHost();
+  $('lplayers').innerHTML = s.players.map(p => `<div class="pl ${isOn(p) ? '' : 'off'}"><span><i class="av" style="background:${COLORS[p.color]}">${esc((p.name[0] || '?').toUpperCase())}</i>${esc(p.name)}${p.id === s.host ? ' 👑' : ''}${p.id === ME ? ' <small>(du)</small>' : ''}</span><span class="row" style="gap:8px"><span class="st">${isOn(p) ? '● online' : 'offline'}</span>${host && p.id !== ME ? `<button class="gh sm" data-kick="${p.id}" title="Spieler entfernen">✕</button>` : ''}</span></div>`).join('');
+  $('hostctl').style.display = host ? 'block' : 'none';
+  if (host && !$('hostctl').contains(document.activeElement)) {
+    $('mins').value = s.minutes; $('pool').value = s.pool;
+    document.querySelectorAll('input[name=cat]').forEach(x => x.checked = s.categories.includes(x.value));
+    document.querySelectorAll('input[name=diff]').forEach(x => x.checked = s.difficulties.includes(+x.value));
+  }
+  const info = $('cfgInfo'); info.style.display = host ? 'none' : 'block';
+  info.innerHTML = `⏱ ${s.minutes} Minuten · ${{ general: 'Allgemeiner Pool', own: 'Nur eigene Aufgaben', mix: 'Mischung (allgemein + eigene)' }[s.pool]}<br>${s.categories.map(c => CAT[c][0] + ' ' + CAT[c][1]).join(' · ')}<br>Schwierigkeit: ${s.difficulties.map(d => DIFF[d][0]).join(', ')}<br><br>Warte auf den Spielleiter …`;
+}
+$('lplayers').onclick = e => { const k = e.target.closest('[data-kick]'); if (k && confirm('Spieler wirklich entfernen?')) act('kick', { target: k.dataset.kick }); };
+
+// ---------- Hauptlogik: Zustand anwenden ----------
+function apply(s) {
+  if (S && S.code === s.code && s.v < S.v) return;
+  const prev = S; S = s; const me = meP();
+  if (!me) return goHome('Du bist nicht mehr in diesem Raum.');
+  if (prev && prev.code === s.code) {
+    if (s.players.length > prev.players.length) SND.join();
+    if (prev.state !== 'playing' && s.state === 'playing') SND.start();
+    if (prev.state === 'voting' && s.state === 'voting' && s.voteIndex > prev.voteIndex) SND.vote();
+    if (prev.state !== 'ended' && s.state === 'ended') ((s.winners || []).includes(ME) ? SND.win : SND.end)();
+  }
+  if (s.state === 'lobby') renderLobby(s);
+  else if (s.state === 'playing' || s.state === 'voting') renderGame(s);
+  else renderEnd(s);
+  if ($('taskBox').classList.contains('on')) renderTasks();
+}
+
+// ---------- Spiel: Bingo-Karte ----------
+const myCard = () => (S.cards && S.cards[ME]) || [];
+const subOf = i => (S.submissions || []).find(x => x.player === ME && x.cardIndex === i);
+function renderGame(s) {
+  show('game'); initMap(); const me = meP(), key = s.code + ':' + s.round;
+  if (key !== roundKey) { roundKey = key; sel = null; destroyViewer(); activeView = me.position && me.position.imageId ? 'street' : 'map'; if (me.position) { setMarker(me.position.lat, me.position.lon); map.setView([me.position.lat, me.position.lon], 15); } else { if (myMarker) { map.removeLayer(myMarker); myMarker = null; } map.setView([25, 10], 2); } }
+  if (me.position && !myMarker) setMarker(me.position.lat, me.position.lon);
+  if (activeView === 'street' && !viewer && me.position && me.position.imageId) showImage(me.position.imageId);
+  applyView();
+  const voting = s.state === 'voting', card = myCard(), lines = doneLines(me.marks);
+  $('modeTxt').textContent = voting ? '🗳️ Gemeinsames Voting' : `Runde ${s.round} · ${me.name}`;
+  $('where').innerHTML = voting ? 'Die Spielzeit ist vorbei. Alle stimmen nacheinander über jede eingereichte Aufgabe ab.' :
+    (me.position ? '📍 Dein Standort ist gespeichert und für andere unsichtbar. Tippe auf der Karte einen anderen Ort an, um dorthin zu wechseln.' : '📍 <b style="color:var(--hi)">Tippe auf der Weltkarte einen Startpunkt an</b> – nur du siehst ihn.') + (s.poolNote ? `<div class="warn">${esc(s.poolNote)}</div>` : '');
+  $('grid').innerHTML = card.map((t, i) => {
+    const sb_ = subOf(i), approved = me.marks.includes(i), rejected = sb_ && sb_.approved === false, inLine = lines.some(l => l.includes(i));
+    const cur = voting && s.poll && s.poll.player === ME && s.poll.cardIndex === i;
+    return `<div class="cell ${approved ? 'ok' : rejected ? 'no' : sb_ ? 'sub' : ''} ${sel === i ? 'sel' : ''} ${cur ? 'cur' : ''} ${inLine ? 'line' : ''}" data-i="${i}" role="button" tabindex="0" aria-label="${esc(t.title)}"><i style="background:${DIFF[t.difficulty][2]}"></i>${esc(t.title)}</div>`;
+  }).join('');
+  renderDetail();
+  const ranked = [...s.players].sort((a, b) => b.points - a.points);
+  $('bar').innerHTML = (lines.length ? `<span class="chip" style="border-color:var(--warn);color:var(--warn)">🎉 BINGO ×${lines.length}</span>` : '') +
+    (voting ? ranked.map(p => `<span class="chip" style="border-color:${COLORS[p.color]}">${esc(p.name)} · ${p.points} Pkt</span>`).join('') :
+      s.players.map(p => `<span class="chip" style="border-color:${COLORS[p.color]}">${esc(p.name)} · ${p.submitted}/25${isHost() && p.id !== ME ? `<button class="gh" data-kick="${p.id}" title="Entfernen">✕</button>` : ''}</span>`).join(''));
+  $('endEarly').style.display = isHost() && s.state === 'playing' ? '' : 'none';
+  $('newTask').style.display = voting ? 'none' : '';
+  renderVote(s); tickTimer();
+}
+$('bar').onclick = e => { const k = e.target.closest('[data-kick]'); if (k && confirm('Spieler wirklich entfernen?')) act('kick', { target: k.dataset.kick }); };
+function renderDetail() {
+  const d = $('detail'), card = myCard(), t = sel != null ? card[sel] : null;
+  if (!t) { d.innerHTML = S.state === 'playing' ? '<span class="mut">Tippe ein Feld an, um die Aufgabe zu lesen und sie einzureichen, sobald du sie in Street View gefunden hast.</span>' : '<span class="mut">Eingereichte Felder werden gerade bewertet. Grün = gewertet, durchgestrichen = abgelehnt.</span>'; return; }
+  const dif = DIFF[t.difficulty], sb_ = subOf(sel), approved = meP().marks.includes(sel);
+  d.innerHTML = `<b>${esc(t.title)}</b>${t.description ? `<div>${esc(t.description)}</div>` : ''}<span class="pill" style="background:${dif[2]}">${dif[0]} · ${dif[1]} Pkt</span>${t.custom ? '<span class="pill" style="background:#9d6bff">Eigene</span>' : ''}` +
+    (S.state === 'playing' ? `<div style="margin-top:8px">${sb_ ? '<button class="gh sm" id="unsub">↩ Einreichung zurückziehen</button> <span class="mut">eingereicht – wird nach der Spielzeit bewertet</span>' : '<button class="ok sm" id="dosub">✔ Als gefunden einreichen</button>'}</div>` : `<div style="margin-top:6px" class="mut">${approved ? '✔ gewertet' : sb_ ? (sb_.approved === false ? '✘ abgelehnt' : 'wartet auf Abstimmung') : 'nicht eingereicht'}</div>`);
+  const a = $('dosub'), u = $('unsub');
+  if (a) a.onclick = () => act('mark', { i: sel, on: true }).then(r => { if (!r.error) { SND.mark(); const c = $('grid').children[sel]; c && c.classList.add('pop'); } });
+  if (u) u.onclick = () => act('mark', { i: sel, on: false }).then(r => !r.error && SND.unmark());
+}
+$('grid').onclick = e => { const c = e.target.closest('.cell'); if (!c) return; sel = +c.dataset.i; renderGame(S); };
+$('grid').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { const c = e.target.closest('.cell'); if (c) { e.preventDefault(); c.click(); } } };
+$('endEarly').onclick = () => { if (confirm('Spielzeit jetzt beenden und das Voting starten?')) act('endEarly'); };
+$('pmin').onclick = () => { const p = $('panel'); p.classList.toggle('min'); $('pmin').textContent = p.classList.contains('min') ? '▴' : '▾'; };
+$('newTask').onclick = () => openTasks();
+
+// ---------- Voting ----------
+function renderVote(s) {
+  const box = $('voteBox'), poll = s.poll;
+  if (s.state !== 'voting' || !poll) { box.classList.remove('on'); return; }
+  box.classList.add('on'); const n = s.players.length, who = poll.player === ME ? 'Du' : (s.players.find(p => p.id === poll.player) || { name: 'Ein Spieler' }).name;
+  $('vhead').textContent = `Aufgabe ${poll.index + 1} von ${s.submissions.length}`;
+  const L = s.lastResult; $('vlast').innerHTML = L ? `<div class="banner ${L.valid ? 'y' : 'n'}">Vorherige Aufgabe „${esc(L.task)}“ (${esc(L.player)}): ${L.valid ? `✔ gewertet · +${L.points} Pkt` : '✘ nicht gewertet'} (${L.yes} Ja / ${L.no} Nein)</div>` : '';
+  $('vwho').textContent = `${who} meldet gefunden:`; $('vtask').textContent = poll.task.title; $('vdesc').textContent = poll.task.description || '';
+  const dif = DIFF[poll.task.difficulty]; $('vdiff').innerHTML = `<span class="pill" style="background:${dif[2]}">${dif[0]} · ${dif[1]} Pkt</span>`;
+  $('voteYes').disabled = $('voteNo').disabled = poll.myVote;
+  $('vstate').textContent = poll.myVote ? `Deine Stimme ist abgegeben ✓ – warte auf die anderen (${poll.voteCount}/${n})` : `Hat ${who === 'Du' ? 'deine' : 'diese'} Aufgabe wirklich geklappt? Stimmen bleiben bis zum Ergebnis geheim. (${poll.voteCount}/${n} haben abgestimmt)`;
+  $('vdots').innerHTML = Array.from({ length: n }, (_, i) => `<i class="${i < poll.voteCount ? 'on' : ''}"></i>`).join('');
+  $('voteClose').style.display = isHost() && poll.voteCount < n ? '' : 'none';
+  $('vrank').innerHTML = '<div class="lbl" style="text-align:center">Zwischenstand</div>' + [...s.players].sort((a, b) => b.points - a.points).map(p => `<div class="chip" style="border-color:${COLORS[p.color]}"><span>${esc(p.name)}</span><span>${p.points} Pkt · ${p.marks.length} Aufgaben</span></div>`).join('');
+}
+const vote = v => act('vote', { vote: v, pollId: S.poll && S.poll.id });
+$('voteYes').onclick = () => vote('yes'); $('voteNo').onclick = () => vote('no');
+$('voteClose').onclick = () => { if (confirm('Abstimmung mit den bisherigen Stimmen abschließen?')) act('closeVote'); };
+
+// ---------- Ende ----------
+const mini = marks => `<span class="mini">${Array.from({ length: 25 }, (_, i) => `<u class="${marks.includes(i) ? 'on' : ''}"></u>`).join('')}</span>`;
+function renderEnd(s) {
+  show('end'); const host = isHost(), r = [...s.players].sort((a, b) => b.points - a.points || doneLines(b.marks).length - doneLines(a.marks).length), win = s.winners || [];
+  const names = win.map(id => (s.players.find(p => p.id === id) || {}).name).filter(Boolean);
+  $('wtxt').textContent = !names.length ? 'Niemand hat Punkte geholt' : names.length === 1 ? `🏆 ${names[0]} gewinnt!` : `🏆 Gleichstand: ${names.join(' & ')}`;
+  $('podium').innerHTML = [r[1], r[0], r[2]].map(p => p ? { p, i: r.indexOf(p) } : null).filter(Boolean).map(({ p, i }) => `<div class="p${i + 1}">${['🥇', '🥈', '🥉'][i]}<br>${esc(p.name)}<b>${p.points}</b>Punkte</div>`).join('');
+  $('eplayers').innerHTML = r.map((p, i) => `<div class="pl"><span><i class="av" style="background:${COLORS[p.color]}">${esc((p.name[0] || '?').toUpperCase())}</i>${esc(p.name)}${win.includes(p.id) ? ' 🏆' : ''}</span><span class="row" style="gap:10px;font-size:.85rem">${mini(p.marks)}<span>${p.points} Pkt · ${p.marks.length} Aufgaben${doneLines(p.marks).length ? ` · 🎉 ${doneLines(p.marks).length}× Bingo` : ''}</span></span></div>`).join('') + `<div class="mut" style="font-size:.8rem;margin-top:6px">Gesamt über alle Runden: ${[...s.players].sort((a, b) => b.total - a.total).map(p => `${esc(p.name)} ${p.total}`).join(' · ')}</div>`;
+  $('esubs').innerHTML = s.submissions.length ? s.submissions.map(x => { const p = s.players.find(q => q.id === x.player); return `<div>${x.approved ? '✔' : '✘'} <b style="color:var(--hi)">${esc(x.title)}</b> <span class="mut">– ${esc(p ? p.name : '?')}</span></div>`; }).join('') : '<div class="mut">Es wurde nichts eingereicht.</div>';
+  $('again').style.display = $('toLobby').style.display = host ? '' : 'none'; $('ewait').style.display = host ? 'none' : 'block'; $('ewait').textContent = 'Der Spielleiter startet die nächste Runde.';
+}
+
+// ---------- Eigene Aufgaben (Bibliothek im Browser + Raum) ----------
+const saveLib = () => store.set('gb_tasks', JSON.stringify(lib));
+function syncLib() { if (!S || !lib.length || syncedFor === S.code) return; syncedFor = S.code; api({ action: 'tasksSync', code: S.code, tasks: lib }).then(r => r.state && take(r)); }
+function openTasks() { editId = null; resetTaskForm(); $('taskBox').classList.add('on'); renderTasks(); }
+function resetTaskForm() { editId = null; $('taskTitle').value = ''; $('taskDesc').value = ''; $('taskDiff').value = '2'; $('taskShared').checked = true; $('cancelEdit').style.display = 'none'; $('saveTask').textContent = 'Speichern'; }
+function renderTasks() {
+  const mine = (S && S.tasks || []).filter(t => t.author === ME), others = (S && S.tasks || []).filter(t => t.author !== ME);
+  const row = (t, own) => `<div class="chip"><span>${esc(t.title)} <span class="mut">· ${DIFF[t.difficulty][0]} · ${CAT[t.category] ? CAT[t.category][0] : ''} · ${t.shared ? 'geteilt' : 'privat'}</span></span>${own ? `<span><button class="gh" data-edit="${t.id}">✎</button> <button class="gh" data-del="${t.id}">🗑</button></span>` : ''}</div>`;
+  $('taskList').innerHTML = mine.length ? mine.map(t => row(t, true)).join('') : '<div class="mut" style="font-size:.85rem">Noch keine eigenen Aufgaben.</div>';
+  $('otherTasks').innerHTML = others.length ? others.map(t => row(t, false)).join('') : '<div class="mut" style="font-size:.85rem">–</div>';
+}
+$('saveTask').onclick = async () => {
+  const title = $('taskTitle').value.trim(); if (!title) return toast('Bitte einen Titel eingeben.');
+  const t = { id: editId || uuid(), title, description: $('taskDesc').value.trim(), difficulty: +$('taskDiff').value, category: $('taskCat').value, shared: $('taskShared').checked };
+  const r = await api({ action: 'taskSave', code: S.code, ...t }); if (r.error) return toast(r.error);
+  lib = lib.filter(x => x.id !== t.id); lib.push(t); saveLib(); take(r); ping(); resetTaskForm(); toast('Aufgabe gespeichert', true);
+};
+$('cancelEdit').onclick = resetTaskForm; $('closeTasks').onclick = () => $('taskBox').classList.remove('on');
+$('taskList').onclick = async e => {
+  const d = e.target.closest('[data-del]'), ed = e.target.closest('[data-edit]');
+  if (d) { const r = await act('taskDelete', { id: d.dataset.del }); if (!r.error) { lib = lib.filter(x => x.id !== d.dataset.del); saveLib(); } }
+  if (ed) { const t = S.tasks.find(x => x.id === ed.dataset.edit); if (t) { editId = t.id; $('taskTitle').value = t.title; $('taskDesc').value = t.description || ''; $('taskDiff').value = t.difficulty; $('taskCat').value = t.category; $('taskShared').checked = t.shared; $('cancelEdit').style.display = ''; $('saveTask').textContent = 'Änderung speichern'; $('taskTitle').focus(); } }
+};
+
+// ---------- Weltkarte + Street View (Mapillary) ----------
+function initMap() {
+  if (map || typeof L === 'undefined') return;
+  map = L.map('map', { worldCopyJump: true, minZoom: 2, zoomControl: true }).setView([25, 10], 2);
+  const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap-Mitwirkende', maxZoom: 19 }).addTo(map);
+  const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { attribution: 'Tiles © Esri', maxZoom: 19 });
+  L.control.layers({ 'Karte': osm, 'Satellit': sat }, null, { position: 'bottomleft' }).addTo(map);
+  map.on('click', e => pickLocation(e.latlng.lat, ((e.latlng.lng + 540) % 360) - 180));
+}
+function setMarker(lat, lon) { if (!map) return; const ll = [lat, lon]; if (myMarker) myMarker.setLatLng(ll); else myMarker = L.marker(ll, { icon: L.divIcon({ className: '', html: '<div class="pin"></div>', iconSize: [26, 26], iconAnchor: [4, 26] }), interactive: false, keyboard: false }).addTo(map); }
+const rad = x => x * Math.PI / 180;
+const dist = (a, b, c, d) => { const R = 6371000, dl = rad(c - a), dn = rad(d - b), h = Math.sin(dl / 2) ** 2 + Math.cos(rad(a)) * Math.cos(rad(c)) * Math.sin(dn / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
+async function findImage(lat, lon) {
+  if (!CFG.MAPILLARY_TOKEN) throw new Error('token');
+  for (const d of [.0006, .002, .006, .02]) {
+    const u = `https://graph.mapillary.com/images?access_token=${encodeURIComponent(CFG.MAPILLARY_TOKEN)}&fields=id,geometry,is_pano&limit=100&bbox=${lon - d},${lat - d},${lon + d},${lat + d}`;
+    let r; try { r = await fetch(u); } catch (e) { continue; }
+    if (r.status === 400 || r.status === 401 || r.status === 403) throw new Error('token');
+    if (!r.ok) continue; const j = await r.json();
+    const arr = (j.data || []).filter(x => x.geometry && x.geometry.coordinates).map(x => ({ id: x.id, pano: !!x.is_pano, lat: x.geometry.coordinates[1], lon: x.geometry.coordinates[0] })).map(x => ({ ...x, d: dist(lat, lon, x.lat, x.lon) })).sort((a, b) => a.d - b.d);
+    if (arr.length) return arr.find(x => x.pano && x.d <= arr[0].d + 15) || arr[0];
+  }
+  return null;
+}
+async function pickLocation(lat, lon) {
+  if (!S || S.state !== 'playing') return; if (busy) return; busy = true;
+  setMarker(lat, lon); activeView = 'street'; applyView(); setLoad('Suche Street View an diesem Ort …', true);
+  try {
+    const img = await findImage(lat, lon);
+    if (!img) { activeView = 'map'; applyView(); toast('Hier gibt es kein Street View – wähle einen anderen Ort (am besten nahe einer Straße).'); }
+    else { setMarker(img.lat, img.lon); showImage(img.id); saveNow(img.lat, img.lon, img.id); }
+  } catch (e) { activeView = 'map'; applyView(); toast(e.message === 'token' ? 'Mapillary-Token fehlt oder ist ungültig (Netlify-Variable MAPILLARY_TOKEN).' : 'Street View konnte nicht geladen werden.'); }
+  busy = false;
+}
+function saveNow(lat, lon, imageId) { clearTimeout(saveT); const m = meP(); if (m && m.position && m.position.imageId === imageId) return; api({ action: 'position', code: S.code, lat: +lat.toFixed(6), lon: +lon.toFixed(6), imageId }).then(r => r.state && take(r)); }
+let loadT;
+function setLoad(txt, spin) { $('load').classList.remove('hide'); $('load').style.display = ''; $('loadTxt').textContent = txt; $('spin').style.display = spin ? '' : 'none'; $('loadMap').style.display = spin ? 'none' : ''; clearTimeout(loadT); if (spin) loadT = setTimeout(() => setLoad('Das Bild lädt nicht. Prüfe deine Verbindung oder wähle einen anderen Ort.', false), 20000); }
+function showImage(id) {
+  curImage = id; activeView = 'street'; applyView();
+  if (!CFG.MAPILLARY_TOKEN || typeof mapillary === 'undefined') return setLoad('Mapillary ist nicht verfügbar (Token fehlt in Netlify oder Skript blockiert).', false);
+  viewerReady = false; setLoad('Lade Street View …', true);
+  try {
+    if (!viewer) { viewer = new mapillary.Viewer({ accessToken: CFG.MAPILLARY_TOKEN, container: 'viewer', imageId: id, component: { cover: false } }); viewer.on('image', onImage); }
+    else viewer.moveTo(id).catch(() => setLoad('Dieses Bild lässt sich nicht laden. Wähle einen anderen Ort.', false));
+  } catch (e) { setLoad('Street View konnte nicht gestartet werden.', false); }
+}
+function onImage(e) {
+  viewerReady = true; clearTimeout(loadT); $('load').classList.add('hide');
+  try { const im = e.image, ll = im.lngLat; curImage = im.id; if (ll) { setMarker(ll.lat, ll.lng); clearTimeout(saveT); saveT = setTimeout(() => S && S.state === 'playing' && saveNow(ll.lat, ll.lng, im.id), 1500); } } catch (x) {}
+}
+function destroyViewer() { try { viewer && viewer.remove(); } catch (e) {} viewer = null; viewerReady = false; curImage = null; clearTimeout(loadT); }
+function applyView() {
+  const st = activeView === 'street';
+  $('map').style.display = st ? 'none' : ''; $('viewer').style.display = st ? '' : 'none';
+  $('showMap').classList.toggle('act', !st); $('showView').classList.toggle('act', st);
+  if (!st) { $('load').style.display = 'none'; map && setTimeout(() => map.invalidateSize(), 30); }
+  else {
+    if (viewer) { try { viewer.resize(); } catch (e) {} $('load').style.display = viewerReady ? 'none' : ''; }
+    else if (!busy && !(meP() && meP().position && meP().position.imageId)) setLoad('Noch kein Standort gewählt. Tippe auf der Karte einen Ort an, um dort loszulaufen.', false);
+  }
+}
+$('showMap').onclick = () => { activeView = 'map'; applyView(); };
+$('showView').onclick = () => { activeView = 'street'; applyView(); const p = meP() && meP().position; if (!viewer && p && p.imageId) showImage(p.imageId); };
+$('loadMap').onclick = () => { activeView = 'map'; applyView(); };
+window.addEventListener('resize', () => { try { viewer && viewer.resize(); map && map.invalidateSize(); } catch (e) {} });
+
+// ---------- Timer + automatischer Übergang zum Voting ----------
+function tickTimer() {
+  if (!S) return; const t = $('tc'), n = Date.now() + offset;
+  if (S.state === 'playing' && S.endsAt) {
+    const left = Math.max(0, Math.ceil((S.endsAt - n) / 1000)); t.textContent = '⏱ ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0'); t.classList.toggle('low', left <= 30);
+    if (left === 0 && Date.now() - lastTick > 3000) { lastTick = Date.now(); api({ action: 'tick', code: S.code }).then(r => r.state && take(r)).then(ping); }
+  } else { t.textContent = ''; t.classList.remove('low'); }
+}
+setInterval(tickTimer, 500);
+
+// ---------- Start ----------
+(async () => {
+  let cj;
+  const cr = await callFn('config'); if (cr.error) return setStatus(false, cr.error); cj = cr.j;
+  if (!cj.ready) return setStatus(false, 'Variablen fehlen/falsch in Netlify: ' + cj.missing.join(', '));
+  CFG = { SUPABASE_URL: cj.supabaseUrl, SUPABASE_ANON_KEY: cj.supabaseAnonKey, MAPILLARY_TOKEN: cj.mapillaryToken };
+  try { if (typeof supabase !== 'undefined') sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY); } catch (e) { sb = null; }
+  const r = await api({ action: 'ping' });
+  if (r.error) return setStatus(false, r.error);
+  setStatus(true);
+  if (!CFG.MAPILLARY_TOKEN) { const w = document.createElement('div'); w.className = 'warn'; w.textContent = '⚠ In Netlify fehlt MAPILLARY_TOKEN – ohne ihn gibt es kein Street View.'; $('status').parentNode.appendChild(w); }
+  const q = new URLSearchParams(location.search).get('room'); if (q) { $('codeIn').value = q.toUpperCase().slice(0, 4); $('name').focus(); }
+  const sr = store.get('gb_room'); if (sr) { const g = await api({ action: 'get', code: sr }); if (g.error) store.del('gb_room'); else { take(g); syncLib(); } }
+})();
+</script>
+</body>
+</html>
